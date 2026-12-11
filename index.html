@@ -84,6 +84,25 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   .joy{width:112px;height:112px}
   .move{grid-template-columns:repeat(2,58px);gap:6px;bottom:204px}
 }
+/* Phones held sideways: shorter bars, 2-row action grid, smaller joystick */
+@media (orientation:landscape) and (max-height:520px){
+  .top{top:6px}
+  .brand{padding:5px 10px}
+  .brand h1{font-size:15px}
+  .eyebrow{font-size:9px}
+  .ghost{padding:7px 12px;font-size:12px}
+  .label{top:52px}
+  .toast{top:52px}
+  .hint{display:none}
+  .joy{width:104px;height:104px;bottom:12px}
+  .actions{grid-template-columns:repeat(5,54px);gap:6px;bottom:12px}
+  .act{height:46px;border-radius:13px;font-size:10px}
+  .act svg{width:17px;height:17px}
+  .move{grid-template-columns:repeat(2,54px);gap:6px;bottom:116px}
+  .card{padding:16px;gap:10px}
+  .card h2{font-size:20px}
+  .card p,.card ul{font-size:13px;line-height:1.45}
+}
 @media (prefers-reduced-motion:reduce){.act:active{transform:none}}
 </style>
 
@@ -731,7 +750,12 @@ function forceLabel(){lastFrame=undefined;}
 function openLetter(){noise(0,.35,.12,2500);$('letterTo').textContent='For '+settings.nameB;$('letterBody').textContent=settings.letter;$('letterFrom').textContent='— '+settings.nameA;$('letter').hidden=false;}
 $('readLetter').addEventListener('click',openLetter);
 $('closeLetter').addEventListener('click',()=>{$('letter').hidden=true;canvas.focus();});
-$('startBtn').addEventListener('click',()=>{$('intro').hidden=true;canvas.focus();});
+function goLandscape(){
+  if(!matchMedia('(pointer:coarse)').matches)return;
+  try{const el=document.documentElement;const fs=el.requestFullscreen?el.requestFullscreen():Promise.resolve();
+    Promise.resolve(fs).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});}catch(e){}
+  setTimeout(()=>{if(innerHeight>innerWidth)toast('Turn your phone sideways for the best view');},700);}
+$('startBtn').addEventListener('click',()=>{$('intro').hidden=true;canvas.focus();goLandscape();});
 function buildCaps(){const box=$('caps');box.innerHTML='';
   photoFrames.forEach((f,i)=>{const row=document.createElement('div');row.className='cap-row';
     const th=f.thumb;const im=document.createElement('canvas');im.width=88;im.height=110;im.getContext('2d').drawImage(th,0,0,88,110);
