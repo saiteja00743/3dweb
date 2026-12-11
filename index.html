@@ -1,7 +1,7 @@
 <title>Mahishmati Memory Hall</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="A walk-through 3D photo gallery built as a surprise gift for someone you love. Two animated characters walk a museum hall hung with your photos; you steer one with a joystick and can wave, give a rose, kneel with a ring, hug or dance while the other reacts. Add your own photos, captions and a letter that hangs on the back wall. Like a virtual museum or digital anniversary gift.">
+<meta name="claude:search" content="A walk-through 3D photo gallery built as a surprise gift for someone you love. Two animated characters walk a museum hall hung with your photos; you steer one with a joystick and can run, jump, wave, give a rose, kneel with a ring, hug or dance while the other reacts. Add your own photos, captions and a letter that hangs on the back wall. Like a virtual museum or digital anniversary gift.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap">
@@ -49,6 +49,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .act svg{width:20px;height:20px}
 .act.primary{background:var(--rose);color:var(--rose-ink);border-color:transparent}
 .act:active{transform:scale(.95)}
+.move{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:216px;display:grid;grid-template-columns:repeat(2,64px);gap:8px}
+.act[aria-pressed="true"]{background:var(--rose);color:var(--rose-ink);border-color:transparent}
 .hint{position:absolute;left:50%;bottom:156px;transform:translateX(-50%);font-size:12px;color:var(--muted);background:var(--panel);padding:6px 12px;border-radius:999px;white-space:nowrap;pointer-events:none}
 
 .toast{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:13px;max-width:calc(100% - 32px);text-align:center;z-index:5}
@@ -80,12 +82,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   .actions{grid-template-columns:repeat(3,58px);gap:6px}
   .act{height:52px}
   .joy{width:112px;height:112px}
+  .move{grid-template-columns:repeat(2,58px);gap:6px;bottom:204px}
 }
 @media (prefers-reduced-motion:reduce){.act:active{transform:none}}
 </style>
 
 <div id="app">
-  <canvas id="c" tabindex="0" aria-label="3D gallery. Use WASD or arrow keys to walk, drag to look around."></canvas>
+  <canvas id="c" tabindex="0" aria-label="3D gallery. Use WASD or arrow keys to walk, Shift to run, Space to jump, drag to look around."></canvas>
 
   <header class="top">
     <div class="brand"><span class="eyebrow">Mahishmati · Memory Hall</span><h1 id="hallTitle">Me &amp; My Love</h1></div>
@@ -117,6 +120,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
     <button class="act" data-act="spin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v4h-4"/></svg>Spin</button>
   </div>
 
+  <div class="move" role="toolbar" aria-label="Movement">
+    <button class="act" id="runBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg>Run</button>
+    <button class="act" id="jumpBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Jump</button>
+  </div>
+
   <section class="sheet" id="intro">
     <div class="card">
       <span class="eyebrow">Mahishmati · Memory Hall</span>
@@ -124,6 +132,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
       <p>Walk a vast sandstone palace hall of towering columns, flaming braziers and golden guardians, hung with your photos. The other person walks around too, and reacts when you surprise them.</p>
       <ul>
         <li>Move with the joystick or WASD keys. Drag to look around.</li>
+        <li>Hold Shift or tap Run to run. Press Space or tap Jump to jump.</li>
         <li>Walk up to a photo to read its label.</li>
         <li>Stand near them, then tap Rose, Kneel or Hug.</li>
         <li>A letter hangs on the far wall, above the dais.</li>
@@ -475,14 +484,17 @@ function makeChar(o){
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(0.34,20),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.18,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=0.01;root.add(shadow);
   const rose=makeRose();Rr.hand.add(rose);const ring=makeRing();Rr.hand.add(ring);const knife=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.025,0.32),new THREE.MeshLambertMaterial({color:0xdddddd}));knife.position.z=0.17;knife.visible=false;Rr.hand.add(knife);
   scene.add(root);
-  return {root,body,torso,Lr,Rr,Ll,Rl,rose,ring,knife,pose:basePose(),yawTarget:0,phase:0,moving:false,speed:0,action:null,actionUntil:0,goal:null,hasRose:false};
+  return {root,body,torso,Lr,Rr,Ll,Rl,rose,ring,knife,pose:basePose(),yawTarget:0,phase:0,moving:false,speed:0,action:null,actionUntil:0,goal:null,hasRose:false,jy:0,jv:0,air:false,landT:-10};
 }
 function basePose(){return {lsx:0,lsz:0.08,rsx:0,rsz:-0.08,lex:-0.15,rex:-0.15,lhx:0,rhx:0,lkx:0,rkx:0,by:0,tx:0,sway:0};}
 const KEYS=Object.keys(basePose());
 
-function targetPose(c,t){const P=basePose();const st=c.action||(c.moving?'walk':'idle');
+function targetPose(c,t){const P=basePose();const st=c.action||(c.air?'air':(now-c.landT<0.14?'land':(c.moving?(c.speed>5?'run':'walk'):'idle')));
   switch(st){
     case 'walk':{const s=Math.sin(c.phase);P.lhx=-s*0.55;P.rhx=s*0.55;P.lkx=0.1+Math.max(0,s)*0.8;P.rkx=0.1+Math.max(0,-s)*0.8;P.lsx=s*0.45;P.rsx=-s*0.45;P.lex=-0.35;P.rex=-0.35;P.by=Math.abs(Math.cos(c.phase))*0.035;if(c.hasRose){P.rsx=-0.6;P.rex=-0.9;}break;}
+    case 'run':{const s=Math.sin(c.phase);P.lhx=-s*0.95;P.rhx=s*0.95;P.lkx=0.35+Math.max(0,s)*1.35;P.rkx=0.35+Math.max(0,-s)*1.35;P.lsx=s*0.9;P.rsx=-s*0.9;P.lex=-1.35;P.rex=-1.35;P.tx=0.2;P.by=Math.abs(Math.cos(c.phase))*0.07-0.03;if(c.hasRose){P.rsx=-0.6;P.rex=-0.9;}break;}
+    case 'air':{const up=c.jv>0;P.lsz=1.7;P.rsz=-1.7;P.lex=-0.3;P.rex=-0.3;P.lhx=-0.7;P.rhx=0.1;P.lkx=up?1.2:0.4;P.rkx=up?0.5:0.2;P.tx=0.06;break;}
+    case 'land':P.by=-0.1;P.lhx=-0.5;P.rhx=-0.5;P.lkx=1.0;P.rkx=1.0;P.tx=0.15;P.lsx=-0.3;P.rsx=-0.3;P.lex=-0.4;P.rex=-0.4;break;
     case 'idle':P.by=Math.sin(t*2)*0.006;P.tx=Math.sin(t*1.3)*0.015;if(c.hasRose){P.rsx=-0.7;P.rex=-1.0;}break;
     case 'wave':P.rsx=-0.15;P.rsz=-2.55+Math.sin(t*11)*0.28;P.rex=-0.35;break;
     case 'rose':P.rsx=-1.35;P.rex=-0.15;P.tx=0.12;P.lsx=0.1;break;
@@ -501,7 +513,7 @@ function targetPose(c,t){const P=basePose();const st=c.action||(c.moving?'walk':
 function applyPose(c,dt,t){const T=targetPose(c,t),p=c.pose,k=1-Math.exp(-dt*12);for(const key of KEYS)p[key]+=(T[key]-p[key])*k;
   c.Lr.sh.rotation.set(p.lsx,0,p.lsz);c.Rr.sh.rotation.set(p.rsx,0,p.rsz);c.Lr.el.rotation.x=p.lex;c.Rr.el.rotation.x=p.rex;
   c.Ll.hip.rotation.x=p.lhx;c.Rl.hip.rotation.x=p.rhx;c.Ll.knee.rotation.x=p.lkx;c.Rl.knee.rotation.x=p.rkx;
-  c.body.position.y=p.by;c.torso.rotation.x=p.tx;c.body.rotation.y=p.sway;
+  c.body.position.y=p.by+c.jy;c.torso.rotation.x=p.tx;c.body.rotation.y=p.sway;
   c.rose.visible=c.action==='rose'||c.hasRose;c.ring.visible=c.action==='kneel';c.knife.visible=c.action==='cut';}
 
 const player=makeChar({shirt:0x3f6f8a,vest:0xf1ede4,pants:0x242428,hair:0x1c1410,skin:0xe8b896,shoes:0xf1ede4});
@@ -546,7 +558,7 @@ let AC=null,muted=false;try{muted=localStorage.getItem('mhMute')==='1';}catch(e)
 function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC;}
 function tone(f,t0,dur,type,vol,f2){const a=ac();if(!a||muted)return;const o=a.createOscillator(),g=a.createGain(),T=a.currentTime+t0;o.type=type||'sine';o.frequency.setValueAtTime(f,T);if(f2)o.frequency.exponentialRampToValueAtTime(f2,T+dur);g.gain.setValueAtTime(0.0001,T);g.gain.exponentialRampToValueAtTime(vol||0.12,T+0.02);g.gain.exponentialRampToValueAtTime(0.0001,T+dur);o.connect(g);g.connect(a.destination);o.start(T);o.stop(T+dur+0.05);}
 function noise(t0,dur,vol,freq){const a=ac();if(!a||muted)return;const n=Math.floor(a.sampleRate*dur),b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;const g=a.createGain();g.gain.value=vol;s.connect(f);f.connect(g);g.connect(a.destination);s.start(a.currentTime+t0);}
-function footsteps(c,v){if(!c.moving||v<=0.02)return;const sg=Math.sin(c.phase)>0;if(sg!==c.lastSign){c.lastSign=sg;noise(0,.07,.18*v,380);tone(95,0,.08,'sine',.12*v,55);}}
+function footsteps(c,v){if(!c.moving||c.air||v<=0.02)return;const sg=Math.sin(c.phase)>0;if(sg!==c.lastSign){c.lastSign=sg;noise(0,.07,.18*v,380);tone(95,0,.08,'sine',.12*v,55);}}
 let VOICES=[];function loadVoices(){try{VOICES=speechSynthesis.getVoices();}catch(e){}}
 try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}catch(e){}
 function pickVoice(female){const en=VOICES.filter(v=>/^en/i.test(v.lang));const re=female?/female|zira|samantha|susan|aria|jenny|heera|karen|moira|tessa/i:/david|daniel|mark|guy|rishi|ravi|alex|male/i;const m=en.find(v=>re.test(v.name)&&(female||!/female/i.test(v.name)));return m||en[0]||null;}
@@ -625,6 +637,18 @@ function doHug(fromKneel){
   partner.goal={x:mx+dx*0.36,z:mz+dz*0.36,speed:1.9,onArrive:both};partner.busyUntil=now+8;}
 document.querySelectorAll('.act').forEach(b=>b.addEventListener('click',()=>doAction(b.dataset.act)));
 
+/* ---------- run & jump ---------- */
+let runOn=false;
+const sheetOpen=()=>!$('intro').hidden||!$('editor').hidden||!$('letter').hidden;
+function cancelPlayerAction(){if(player.action||player.goal){circle=null;player.action=null;player.goal=null;clearQueue();if(partner.goal&&!partner.follow)partner.goal=null;if(partner.action)partner.action=null;partner.busyUntil=now+1.5;}}
+function jump(c,v){if(c.air)return false;c.air=true;c.jv=v;c.jy=0.0001;return true;}
+function doJump(){if(sheetOpen()||player.air)return;hideHint();ac();cancelPlayerAction();
+  if(!jump(player,5.4))return;tone(320,0,.14,'sine',.08,560);
+  if(!partner.action&&!partner.goal&&!partner.follow&&dist(player,partner)<8)later(0.35,()=>{if(!partner.action&&!partner.goal)jump(partner,4.6);});}
+const jumpBtn=$('jumpBtn'),runBtn=$('runBtn');
+jumpBtn.addEventListener('click',doJump);
+runBtn.addEventListener('click',()=>{runOn=!runOn;runBtn.setAttribute('aria-pressed',runOn?'true':'false');hideHint();});
+
 /* ---------- input ---------- */
 const joyEl=$('joy'),knob=$('knob');const joy={x:0,y:0,id:null};
 function moveJoy(e){const r=joyEl.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const m=r.width*0.36,l=Math.hypot(dx,dy);if(l>m){dx*=m/l;dy*=m/l;}knob.style.transform=`translate(${dx}px,${dy}px)`;joy.x=dx/m;joy.y=-dy/m;}
@@ -638,9 +662,10 @@ canvas.addEventListener('pointerdown',e=>{if(look.id!==null)return;look.id=e.poi
 canvas.addEventListener('pointermove',e=>{if(e.pointerId!==look.id)return;const dx=e.clientX-look.x,dy=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY;camYaw-=dx*0.007;camPitch=Math.max(0.06,Math.min(0.95,camPitch+dy*0.004));if(Math.abs(dx)>3)hideHint();});
 const endLook=e=>{if(e.pointerId===look.id)look.id=null;};canvas.addEventListener('pointerup',endLook);canvas.addEventListener('pointercancel',endLook);
 canvas.addEventListener('wheel',e=>{e.preventDefault();camDist=Math.max(3,Math.min(12,camDist+e.deltaY*0.004));},{passive:false});
-const keys={};
-window.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;keys[e.key.toLowerCase()]=true;const map={'1':'wave','2':'rose','3':'kneel','4':'hug','5':'dance','6':'call','7':'cake','8':'lift','9':'spin'};if(map[e.key])doAction(map[e.key]);});
-window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+const keys={};const running=()=>!!(keys['shift']||runOn||Math.hypot(joy.x,joy.y)>0.95);
+window.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;keys[e.key.toLowerCase()]=true;if(e.code==='Space'&&!sheetOpen()){e.preventDefault();if(!e.repeat)doJump();return;}const map={'1':'wave','2':'rose','3':'kneel','4':'hug','5':'dance','6':'call','7':'cake','8':'lift','9':'spin'};if(map[e.key])doAction(map[e.key]);});
+window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.code==='Space'&&!sheetOpen()&&!e.target.matches('input,textarea'))e.preventDefault();});
+window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 let hintShown=true;function hideHint(){if(hintShown){hintShown=false;$('hint').hidden=true;}}
 
 /* ---------- character stepping ---------- */
@@ -655,8 +680,9 @@ function stepChar(c,dt,r){
   c.root.rotation.y=lerpAngle(c.root.rotation.y,c.yawTarget,1-Math.exp(-dt*9));
   if(c.lx===undefined){c.lx=p.x;c.lz=p.z;}
   const v=Math.hypot(p.x-c.lx,p.z-c.lz)/Math.max(dt,0.001);c.lx=p.x;c.lz=p.z;
-  c.moving=!c.action&&v>0.4;c.speed=Math.min(v,5);
-  if(c.moving)c.phase+=dt*c.speed*2.3;}
+  if(c.air){c.jv-=15*dt;c.jy+=c.jv*dt;if(c.jy<=0){c.jy=0;c.jv=0;c.air=false;c.landT=now;if(c===player){noise(0,.08,.2,300);tone(90,0,.1,'sine',.14,50);}}}
+  c.moving=!c.action&&v>0.4;c.speed=Math.min(v,9);
+  if(c.moving)c.phase+=dt*(c.speed>5?c.speed*1.35+2:c.speed*2.3);}
 
 partner.busyUntil=0;partner.nextWander=4;partner.follow=false;partner.side=1;partner.stuckSince=0;
 function partnerBrain(){
@@ -672,7 +698,7 @@ function partnerBrain(){
     const sd=partner.side||1;let hd=base;
     for(const o of [0,0.5*sd,-0.5*sd,1.0*sd,-1.0*sd,1.6*sd,-1.6*sd,2.4*sd]){const h=base+o;
       if(!blocked(p.x+Math.sin(h),p.z+Math.cos(h),0.45)){hd=h;if(o)partner.side=o>0?1:-1;break;}}
-    partner.goal={x:p.x+Math.sin(hd)*0.5,z:p.z+Math.cos(hd)*0.5,speed:Math.min(5.4,3+Math.max(0,d-1.7)*0.9),onArrive:null};return;}
+    partner.goal={x:p.x+Math.sin(hd)*0.5,z:p.z+Math.cos(hd)*0.5,speed:Math.min(7.2,3+Math.max(0,d-1.7)*1.1),onArrive:null};return;}
   partner.moving=false;
   if(now>partner.nextWander){
     const near=photoFrames.filter(f=>Math.hypot(f.view.x-player.root.position.x,f.view.z-player.root.position.z)<18);
@@ -741,10 +767,10 @@ function loop(){
   if(keys['a']||keys['arrowleft'])ix-=1;if(keys['d']||keys['arrowright'])ix+=1;if(keys['w']||keys['arrowup'])iy+=1;if(keys['s']||keys['arrowdown'])iy-=1;
   const mag=Math.min(1,Math.hypot(ix,iy));
   if(mag>0.12){
-    if(player.action||player.goal){circle=null;player.action=null;player.goal=null;clearQueue();if(partner.goal&&!partner.follow)partner.goal=null;if(partner.action)partner.action=null;partner.busyUntil=now+1.5;}
+    cancelPlayerAction();
     const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),rx=Math.cos(camYaw),rz=-Math.sin(camYaw);
     let mx=fx*iy+rx*ix,mz=fz*iy+rz*ix;const ml=Math.hypot(mx,mz)||1;mx/=ml;mz/=ml;
-    const sp=4.0*mag;player.root.position.x+=mx*sp*dt;player.root.position.z+=mz*sp*dt;player.yawTarget=Math.atan2(mx,mz);player.moving=true;player.speed=sp;
+    const sp=(running()?7.2:4.0)*mag;player.root.position.x+=mx*sp*dt;player.root.position.z+=mz*sp*dt;player.yawTarget=Math.atan2(mx,mz);player.moving=true;player.speed=sp;
   }else if(!player.goal){player.moving=false;}
 
   for(const f of flames){const k=Math.sin(now*9+f.ph)*0.08+Math.sin(now*17+f.ph*2)*0.05;
@@ -761,7 +787,7 @@ function loop(){
   for(let i=hearts.length-1;i>=0;i--){const h=hearts[i];h.life-=dt;h.s.position.x+=h.vx*dt;h.s.position.y+=h.vy*dt;h.s.position.z+=h.vz*dt;h.s.material.opacity=Math.min(1,h.life/0.8);
     if(h.life<=0){scene.remove(h.s);h.s.material.dispose();hearts.splice(i,1);}}
 
-  const tp=player.root.position;const tx=tp.x,ty=1.35+tp.y,tz=tp.z;
+  const tp=player.root.position;const tx=tp.x,ty=1.35+tp.y+player.jy*0.5,tz=tp.z;
   let cx=tx+Math.sin(camYaw)*Math.cos(camPitch)*camDist,cy=ty+Math.sin(camPitch)*camDist,cz=tz+Math.cos(camYaw)*Math.cos(camPitch)*camDist;
   cx=Math.max(-HX+0.25,Math.min(HX-0.25,cx));cz=Math.max(-HZ+0.25,Math.min(HZ-0.25,cz));cy=Math.min(H-0.3,cy);
   for(const q of pillars){const dx=cx-q.x,dz=cz-q.z,d=Math.hypot(dx,dz),m=q.r+0.4;if(d<m&&d>1e-4){cx=q.x+dx/d*m;cz=q.z+dz/d*m;}}
