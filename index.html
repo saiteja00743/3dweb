@@ -45,7 +45,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .joy{position:absolute;left:calc(max(16px,env(safe-area-inset-left,0px)) + 4px);bottom:20px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid var(--line);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none}
 .knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none}
 .actions{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:20px;display:grid;grid-template-columns:repeat(3,64px);gap:8px}
-.act{height:56px;border-radius:16px;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;touch-action:manipulation}
+.act{height:56px;border-radius:16px;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;touch-action:none}
 .act svg{width:20px;height:20px}
 .act.primary{background:var(--rose);color:var(--rose-ink);border-color:transparent}
 .act:active{transform:scale(.95)}
@@ -635,9 +635,11 @@ function doHug(fromKneel){
   player.action=null;partner.action=null;
   player.goal={x:mx-dx*0.36,z:mz-dz*0.36,speed:1.9,onArrive:both};
   partner.goal={x:mx+dx*0.36,z:mz+dz*0.36,speed:1.9,onArrive:both};partner.busyUntil=now+8;}
-document.querySelectorAll('.act').forEach(b=>b.addEventListener('click',()=>doAction(b.dataset.act)));
+document.querySelectorAll('.act[data-act]').forEach(b=>tapBind(b,()=>doAction(b.dataset.act)));
 
 /* ---------- run & jump ---------- */
+/* Fire on pointerdown so taps still work while another finger is dragging (a synthesized click is dropped during multi-touch). click with detail 0 covers keyboard activation. */
+function tapBind(b,fn){b.addEventListener('pointerdown',e=>{e.preventDefault();fn();});b.addEventListener('click',e=>{if(e.detail===0)fn();});}
 let runOn=false;
 const sheetOpen=()=>!$('intro').hidden||!$('editor').hidden||!$('letter').hidden;
 function cancelPlayerAction(){if(player.action||player.goal){circle=null;player.action=null;player.goal=null;clearQueue();if(partner.goal&&!partner.follow)partner.goal=null;if(partner.action)partner.action=null;partner.busyUntil=now+1.5;}}
@@ -646,8 +648,8 @@ function doJump(){if(sheetOpen()||player.air)return;hideHint();ac();cancelPlayer
   if(!jump(player,5.4))return;tone(320,0,.14,'sine',.08,560);
   if(!partner.action&&!partner.goal&&!partner.follow&&dist(player,partner)<8)later(0.35,()=>{if(!partner.action&&!partner.goal)jump(partner,4.6);});}
 const jumpBtn=$('jumpBtn'),runBtn=$('runBtn');
-jumpBtn.addEventListener('click',doJump);
-runBtn.addEventListener('click',()=>{runOn=!runOn;runBtn.setAttribute('aria-pressed',runOn?'true':'false');hideHint();});
+tapBind(jumpBtn,doJump);
+tapBind(runBtn,()=>{runOn=!runOn;runBtn.setAttribute('aria-pressed',runOn?'true':'false');hideHint();});
 
 /* ---------- input ---------- */
 const joyEl=$('joy'),knob=$('knob');const joy={x:0,y:0,id:null};
