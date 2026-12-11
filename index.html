@@ -750,11 +750,18 @@ function forceLabel(){lastFrame=undefined;}
 function openLetter(){noise(0,.35,.12,2500);$('letterTo').textContent='For '+settings.nameB;$('letterBody').textContent=settings.letter;$('letterFrom').textContent='— '+settings.nameA;$('letter').hidden=false;}
 $('readLetter').addEventListener('click',openLetter);
 $('closeLetter').addEventListener('click',()=>{$('letter').hidden=true;canvas.focus();});
+const coarse=matchMedia('(pointer:coarse)').matches;
+let wantFs=false,fsPicker=false,needFs=false;
+function enterFs(){
+  const el=document.documentElement;if(document.fullscreenElement||!el.requestFullscreen)return;
+  try{Promise.resolve(el.requestFullscreen()).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});}catch(e){}}
 function goLandscape(){
-  if(!matchMedia('(pointer:coarse)').matches)return;
-  try{const el=document.documentElement;const fs=el.requestFullscreen?el.requestFullscreen():Promise.resolve();
-    Promise.resolve(fs).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});}catch(e){}
+  if(!coarse)return;wantFs=true;enterFs();
   setTimeout(()=>{if(innerHeight>innerWidth)toast('Turn your phone sideways for the best view');},700);}
+/* The photo picker knocks the browser out of fullscreen (address bar comes back). Re-enter on the next tap. */
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&wantFs&&fsPicker){needFs=true;}if(document.fullscreenElement)fsPicker=false;});
+document.addEventListener('pointerup',()=>{if(needFs&&wantFs&&!document.fullscreenElement){needFs=false;fsPicker=false;enterFs();}},true);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&fsPicker&&wantFs&&!document.fullscreenElement)needFs=true;});
 $('startBtn').addEventListener('click',()=>{$('intro').hidden=true;canvas.focus();goLandscape();});
 function buildCaps(){const box=$('caps');box.innerHTML='';
   photoFrames.forEach((f,i)=>{const row=document.createElement('div');row.className='cap-row';
@@ -765,6 +772,7 @@ function openEditor(){$('nameA').value=settings.nameA;$('nameB').value=settings.
 $('openEdit').addEventListener('click',openEditor);$('introEdit').addEventListener('click',openEditor);
 $('saveEdit').addEventListener('click',()=>{settings.nameA=$('nameA').value.trim()||'Me';settings.nameB=$('nameB').value.trim()||'My Love';settings.letter=$('letterText').value.trim()||settings.letter;
   persist();refreshNames();forceLabel();$('editor').hidden=true;canvas.focus();toast('Saved. Go take a walk.');});
+$('photoInput').addEventListener('click',()=>{fsPicker=true;});
 $('photoInput').addEventListener('change',e=>{const files=[...e.target.files].slice(0,photoFrames.length);let done=0;
   files.forEach((file,i)=>{const url=URL.createObjectURL(file);const img=new Image();
     img.onload=()=>{const c=coverCanvas(img);const f=photoFrames[i];f.pic.material.map.dispose();f.tex=new THREE.CanvasTexture(c);f.pic.material.map=f.tex;f.pic.material.needsUpdate=true;f.thumb=c;f.date=fmtDate(file.lastModified);
@@ -774,7 +782,7 @@ $('photoInput').addEventListener('change',e=>{const files=[...e.target.files].sl
   e.target.value='';});
 
 const swapIn=document.createElement('input');swapIn.type='file';swapIn.accept='image/*';
-$('swapPhoto').addEventListener('click',()=>swapIn.click());
+$('swapPhoto').addEventListener('click',()=>{fsPicker=true;swapIn.click();});
 swapIn.addEventListener('change',e=>{const file=e.target.files[0],f=lastFrame;e.target.value='';if(!file||!f||f.kind!=='photo')return;
   const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const c=coverCanvas(img);f.pic.material.map.dispose();f.tex=new THREE.CanvasTexture(c);f.pic.material.map=f.tex;f.pic.material.needsUpdate=true;f.thumb=c;f.date=fmtDate(file.lastModified);
     if(SAMPLE_CAPS.includes(settings.caps[f.index]))settings.caps[f.index]=file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').slice(0,60);
